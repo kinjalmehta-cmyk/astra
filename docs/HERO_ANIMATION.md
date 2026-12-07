@@ -1,0 +1,195 @@
+# Astra hero animation — project handoff
+
+This is the context file for continuing the animated Astra website hero in Claude Code.
+Read it before changing anything. To have Claude Code load it automatically, copy it to the project root as `CLAUDE.md` (or link to it from your existing `CLAUDE.md`).
+
+---
+
+## 1. What this is
+
+An animated version of the existing Astra hero section (1920 × 1290 Figma composition). One continuous loop tells the story of an autonomous pentest agent:
+
+**DISCOVER → EXPLOIT → VALIDATE → FIX → reset → loop**
+
+The agent arrives, scans the planet, fires at targets one by one, checks each result, fixes the confirmed ones, then everything resets and the loop starts again.
+
+### Golden rule
+**The design must not change.** Layout, typography, colours, spacing, planet, agent, card and stage buttons all come from Figma. The work only adds motion. Before any visual change, check it against the Figma frames listed below.
+
+---
+
+## 2. Source of truth (Figma)
+
+- File: `Flowtrix <> Astra 2026`. File key: `psGYbys566mDIfR0NZvZQB`
+- Page: `Kinjal` (`60868:3`)
+
+| Stage    | Frame | Node id        |
+|----------|-------|----------------|
+| Discover | 14    | `61338:16473`  |
+| Exploit  | 15    | `61338:18111`  |
+| Validate | 16    | `61338:19749`  |
+| Fix      | 18    | `61338:23039`  |
+
+Key layers (inside frame 14 unless noted):
+- Planet glyph layers: `61338:17464` (opacity 0.2) and `61338:17465` (opacity 0.5), 1296 × 648 at (312, 270)
+- Scanning beam: `61338:17540` + `61338:23025` (hard-light)
+- Agent chip: `61338:17507` at (231, 454), 80 × 80. Label `61338:17551`. Connector dot `61338:17553`
+- Dashboard card: `61338:18058` (cream `#fbf8f1`, 599 × 296 at 1129, 692). Content frame `61338:18077`
+- Stage buttons: `61338:18060` at (1129, 1000), 599 × 48
+- Exploit targeting vectors: `61338:19178`–`19188` (frame 15)
+- Target squares: groups `2147204249`–`56`. Each is two fills in overlay blend plus a 1px border:
+  - Exploit `#c5460f` / `#ff9b71`
+  - Validate (valid) `#4fc50f` / `#71ff8b`
+  - Fix `#0f4cc5` / `#71a0ff`
+- Area chips: `61338:19192`… Border 0.5px white/40%. Shadows `0 8px 24px rgba(0,0,0,.75), 0 4px 4px rgba(0,0,0,.65)`. Tint: orange `rgba(237,163,131,.2)`, green `rgba(159,237,131,.2)`, blue `rgba(131,166,237,.2)`.
+
+Fonts used in Figma: Matter (TRIAL), Be Vietnam, Geist Pixel, Season Mix. They are not freely licensed, so the prototype shows all text as images cut from Figma renders (see §7).
+
+---
+
+## 3. Files
+
+```
+astra-hero-animation/
+├── index.html          # built page (template + inlined meta JSON). Open directly in a browser.
+├── template.html       # SOURCE of the page: CSS + DOM + all animation JS. Edit this one, not index.html.
+├── extract.py          # builds every image layer + meta.json from the Figma renders
+├── assets/             # generated layers (see §4)
+└── (helpers)           # build.sh, shot.py, cmp.py, live.py: build + visual QA
+```
+
+Expected working layout for the scripts:
+```
+src/f14.png f15.png f16.png f18.png   # 1:1 renders of the four frames (1920 × 2068)
+src/pa.png pb.png                       # contents-only renders of 17464 / 17465 (1296 × 648, transparent)
+build/assets/  build/meta.json  build/index.html
+```
+
+### Build
+```bash
+bash build.sh        # runs extract.py, then inlines build/meta.json into template.html → build/index.html
+```
+`template.html` contains the placeholder `/*META*/null`. build.sh replaces it with the JSON.
+
+### Getting the Figma renders again
+Use the Figma MCP `get_screenshot` with `enableBase64Response: true` and `maxDimension` equal to the node's own size. Use `contentsOnly: true` for the planet layers. The renders come back at 1×. Direct downloads of Figma asset URLs may be blocked in sandboxed environments.
+
+---
+
+## 4. Layer stack (bottom → top)
+
+All layers sit inside `.astra-stage`, a 1920 × 1290 box scaled to the viewport width with `transform: scale()`.
+
+| # | Element | What it is |
+|---|---------|-----------|
+| 1 | `#plate` img | Frame 14 hero with the beam, agent and planet glyphs removed (background, nav, heading, CTAs, decor, stats row) |
+| 2 | `#glyphs` canvas | Flowing planet surface. Target squares are also drawn here |
+| 3 | `#lit` canvas | Bright glyph pass during the Discover scan. A CSS mask-image controls the reveal |
+| 4 | `#beam` img | Beam light layer, `mix-blend-mode: plus-lighter`. Animated by `clip-path` |
+| 5 | `#fxLow` canvas | Dashed lines, travelling signal squares, scan band, orbit ring, scan pulses |
+| 6 | `#sprites` | Area chips: one image per state (x / v / f), cross-faded |
+| 7 | glow divs + `#agent` | Agent image with blue/orange glow (box-shadow divs, opacity only) |
+| 8 | `#card` | Card shell + slices of each stage's Figma card (head, r1–r4 label/number, spinner, footer) |
+| 9 | `#nav` | Four buttons, each with `on` / `off` images |
+| 10 | `#fxHigh` canvas | Pulse heads, rings, bursts, validation glows, fix particles |
+
+### Assets (generated by extract.py)
+- `plate.png`, `agent.png` (alpha), `beam.png` (additive light), `planet-glyphs.png` (glyph atlas), `planet-lit.png` (bright glyph atlas)
+- `card-shell.png`, `card-{d,x,v,f}.png`
+- `chip-{auth,search,orders,s3,could1,could2,exports}-{x,v,f}.png`
+- `nav-{0..3}-{on,off}.png`. Images for states that Figma already shows are used untouched. The other states were built from Figma pixels (button background + text cut-out).
+
+---
+
+## 5. Timeline
+
+Everything is driven by one deterministic function, `render(t, real)`:
+- `t` is timeline seconds (0 … `T`), the four-stage story.
+- `real` is a separate continuous clock. Only the planet surface flow uses it, so the flow never resets at a loop or stage change.
+
+```js
+SPEED = 1.2                                 // timeline plays 20% faster than real time
+ST = { exploit: 6.7, validate: 13.7, fix: 19.9, reset: 27.4 }
+T  = ST.reset + 2.2                         // 29.6 timeline s ≈ 24.7 real s per loop
+SCAN0 = 1.6, SCAN1 = 5.3                    // Discover scan window
+SIGNAL_V = 210                              // travelling-square speed (px / timeline s)
+```
+
+URL `?t=12.3` freezes the page at that timeline second. Use it for screenshots and QA.
+With `prefers-reduced-motion`, the page shows the finished Discover state.
+The loop pauses when the hero is off-screen (IntersectionObserver) or the tab is hidden.
+
+### Stage beats
+**Discover (0 → 6.7)**
+- Agent fades/scales in with a blue glow (0.25–1.25), followed by two activation rings.
+- Beam: a narrow cone sweeps its angle from the planet's lower-left to its upper-right (`mid = lerp(1.1, -0.14, s)` rad), then opens to the full Figma beam (`clip-path: none`).
+- Lit glyph reveal follows the scan front; a dotted orbit ellipse with a bright head (centre 975,612, rx 742, ry 176, rotated −0.385 rad); blue pulses where the front passes.
+- Card rows reveal at 27 / 50 / 74 / 98 % of the scan; the footer appears after it.
+
+**Exploit (6.7 → 13.7)**
+- Beam fades out; orange ring on the agent.
+- 11 shots, one at a time, order `L1,L3,L2,L4,L6,L5,L7,L8,L10,L9,L11`, gaps `GAPS`, `SHOT_DUR 0.42`.
+- Each shot draws a dashed line with a pulse head. On impact: square (scales 1.35→1) + square burst; the chip follows 0.12 s later. Lines with no square get a small spark ("blocked").
+
+**Validate (13.7 → 19.9)**
+- A pulse runs to each square in `VAL_ORDER`.
+- Valid targets (A, B, C, H): line and square fade to green, the chip changes to its green version.
+- Invalid targets (D, E, F, G): red glow, then stay orange-red. This matches Figma, which keeps them orange.
+
+**Fix (19.9 → 27.4)**
+- Invalid lines, squares and chips and the blocked lines clear away (`CLEAR0..1`).
+- Each valid target in `FIX_ORDER` gets a blue pulse → 49 pixel particles assemble on a 7 × 7 grid of 4px cells → line, square and chip change to blue.
+
+**Reset (27.4 → 29.6)**
+- Indicators fade out; the card returns to the Discover heading; buttons go back to Discover; the agent fades out; loop.
+
+### Geometry
+- All vectors start at `APEX = [311, 500.5]`.
+- Lines: `L1..L11`, with ends taken from the Figma vector bounds. Squares: `A..H` at `SQ_POS`.
+- Valid targets: A, B, C, H. Blocked lines with no square: L4, L7, L9.
+
+---
+
+## 6. Add-ons (requested after the first version)
+
+1. **Travelling signal squares.** Each drawn line carries a 5px glowing square (rotated to the line) that loops from apex to target. It fades in and out over the last 14 px at each end, and each line starts at a different point. Its colour is always the line's current colour, including during transitions.
+2. **Speed-up.** The timeline was tightened and `SPEED = 1.2` added (31 s → about 24.7 s per loop).
+3. **Flowing planet surface** (style taken from the "ASCII Planet Hero" reference).
+   - Glyphs stay on the Figma grid (`GX0 4.43, GDX 9.18, GY0 1.244, GDY 10.8025` in planet-local px; 1910 occupied cells), inside the original outline and notch.
+   - Cells are grouped into lanes parallel to the planet's long axis (axis ≈ −20°, `LANE_W 10.2`).
+   - Each lane is a closed loop that shifts its symbols one cell at a time at 3–7 cells/s, with a short dissolve between steps.
+   - It runs on real time, so it never restarts.
+   - To support it, the beam became an additive light layer, squares are drawn in code, and chip shadows moved to CSS. All three use Figma values.
+
+---
+
+## 7. Known limitations / next steps for production
+
+- **1× rasters.** All layers are cut from Figma renders at 1×, so they look slightly soft on retina screens. Re-export at 2× and keep the same names and coordinates.
+- **Text as images.** Card text, chips and buttons are images because Matter and Be Vietnam aren't freely licensed. On the real site, replace them with live HTML text in the same boxes (positions are in `META.card.slices` and `META.chips`). With live numbers you can add real count-up animations.
+- **Responsive.** The whole 1920 × 1290 composition scales down to fit the width; it doesn't rearrange on mobile. A real mobile layout needs its own design.
+- **Discover lines.** Figma has no dotted lines in Discover (only the beam), so travelling squares start in Exploit.
+- **Stage buttons.** All Figma frames show DISCOVER active. The animation highlights the current stage instead.
+- **Porting.** The animation is framework-free (vanilla JS, about 560 lines). To move it into the site's stack, keep `render(t, real)` pure and drive it from the site's own requestAnimationFrame loop.
+
+---
+
+## 8. QA workflow
+
+```bash
+python3 shot.py 6.6 13.6 19.8 27.3        # screenshots at timeline seconds → /tmp/s_<t>.png
+python3 cmp.py /tmp/s_13.6.png src/f15.png # pixel diff against a Figma frame → /tmp/diff.png
+python3 live.py                            # real-time run: console errors + rough fps (1440 and 390 px)
+```
+
+End-of-stage check points (timeline seconds): Discover 6.6 → f14, Exploit 13.6 → f15, Validate 19.8 → f16, Fix 27.3 → f18.
+Expected differences: the nav highlight, dash phase, agent glow, and glyph contents (the surface flows). Everything else should match.
+
+---
+
+## 9. Rules for future changes
+
+- Don't redesign. Any new effect is an extra layer; existing layers keep their Figma look.
+- Keep everything deterministic from `render(t, real)`: no `setTimeout` chains, no CSS keyframes that drift away from the timeline.
+- Only change DOM styles through `S(el, prop, value)` (it caches values and writes only on change).
+- After any change, re-run the four end-of-stage comparisons in §8.

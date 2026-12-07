@@ -35,7 +35,7 @@ Layers, bottom to top:
 | DOM | endpoint chips (blocked / validated / fixed states) |
 | `#cv-top` | pulse heads, rings, bursts, validation glows, fix pixel reconstruction |
 
-**Opening sequence** (first load only, about 1.65s): the headline (with the yellow "#1 pentest") fades up, then the CTAs, then the planet fades in, then the agent, the card, and the stage tabs. The copy and panel animate in CSS (`Hero opening sequence` in `styles.css`), so they never depend on JS to appear. `hero.js` reveals the agent and holds the story until the intro ends, then starts Discover at timeline 1.0s: the agent's activation rings play and the scan follows 0.5s later. Reduced motion and `?t=` skip the intro.
+**Opening sequence** (first load only): the headline's first visual line types in character by character with a caret (`js/site.js`). The line is measured after the fonts load, because it differs per screen width. After a short pause, the rest of the headline fades up and `html.intro-go` releases the CTAs, planet, card and tabs (`Hero opening sequence` in `styles.css`). `hero.js` reveals the agent on that signal, then starts Discover at timeline 1.0s, so the agent's activation rings play and the scan follows 0.5s later. The original headline markup is restored once the intro finishes. Reduced motion and `?t=` skip the intro. If the script never runs, an inline failsafe releases everything after 5s, and without JS nothing is hidden.
 
 The card metrics and the stage tabs are DOM elements and stay in sync with the same `t`. Clicking a tab, or using the arrow keys in the tablist, seeks to the start of that stage.
 

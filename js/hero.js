@@ -786,11 +786,12 @@
   const STAGE_END = [6.6, 13.6, 19.8, 27.3];
   let tl = 0, real = 0, last = null, running = false, visible = true, raf = 0, staticT = STAGE_END[0];
 
-  // Opening sequence (see "Hero opening sequence" in styles.css). The copy, card and
-  // tabs animate in CSS; here the agent is revealed in step 2 and the story is held
-  // until the intro ends. The story then resumes where the agent entrance would end,
-  // so Discover's scan starts right away instead of the stages being delayed.
-  const AGENT_IN = [0.85, 1.45];                       // s after the intro starts
+  // Opening sequence (see "Hero opening sequence" in styles.css). site.js types the
+  // headline, then signals 'astra:intro'; from there the CSS brings in the CTAs, card
+  // and tabs while this reveals the agent. The story is held until that is done and
+  // then resumes just before the agent's activation rings, so Discover follows at once.
+  const AGENT_IN = [0.6, 1.2];                         // s after the intro signal
+  const INTRO_LEN = 1.45;                              // tabs are fully in by then
   const STORY_FROM = 1.0;                              // timeline s: agent in, just before its activation rings
   let agentIntro = null, introStart = 0, introEnd = 0;
   const introOn = frozen === null && !reduced.matches;
@@ -798,17 +799,13 @@
   else {
     agentIntro = 0;
     tl = STORY_FROM;
-    introStart = performance.now();
-    introEnd = introStart + 1650;
-    const lastEl = hero.querySelector('.stages');
-    const anim = document.getAnimations && lastEl.getAnimations()[0];
-    if (anim) {
-      // align with the real CSS start (the animation may begin after this script runs)
-      anim.ready.then(() => {
-        const st = anim.startTime;
-        if (typeof st === 'number') { introStart = st; introEnd = st + 1650; }
-      }, () => {});
-    }
+    introEnd = Infinity;                               // hold until the headline is typed
+    const begin = (at) => {
+      if (introEnd !== Infinity) return;               // a tab click already took over
+      introStart = at; introEnd = at + INTRO_LEN * 1000;
+    };
+    if (typeof window.__astraIntroAt === 'number') begin(window.__astraIntroAt);
+    else window.addEventListener('astra:intro', () => begin(window.__astraIntroAt || performance.now()), { once: true });
   }
   function endIntro() { agentIntro = null; introEnd = 0; }
 
@@ -824,7 +821,7 @@
       const dt = Math.min((now - last) / 1000, 0.1);
       real += dt;
       if (introEnd && now < introEnd) {
-        agentIntro = easeOut(prog((now - introStart) / 1000, AGENT_IN[0], AGENT_IN[1]));
+        agentIntro = introEnd === Infinity ? 0 : easeOut(prog((now - introStart) / 1000, AGENT_IN[0], AGENT_IN[1]));
       } else {
         if (introEnd) { agentIntro = 1; introEnd = 0; }   // intro done: keep the agent, start Discover
         const prev = tl;

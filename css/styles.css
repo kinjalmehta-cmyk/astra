@@ -100,9 +100,11 @@ main::after{right:var(--gutter)}
 .nav__signin:hover{opacity:.75}
 .btn-sales{display:inline-flex;align-items:center;gap:10px;height:41px;padding:8px 12px;background:#fff;
   border:1px solid rgba(255,255,255,.1);color:#0a0b16;font-size:18px;font-weight:500;line-height:1.31;white-space:nowrap;
-  transition:background .2s}
-.btn-sales:hover{background:#e9ebf3}
-.btn-sales img{width:18px;height:18px}
+  transition:background-color .28s ease,color .28s ease,box-shadow .28s ease,transform .12s ease}
+.btn-sales__icon{width:18px;height:18px;flex:none}
+/* hover: white → primary blue, white text/icon, soft blue glow; pressed: slight sink */
+.btn-sales:hover,.btn-sales:focus-visible{background:var(--blue);color:#fff;box-shadow:0 0 0 1px rgba(97,140,251,.35),0 6px 22px rgba(12,68,211,.55)}
+.btn-sales:active{transform:translateY(1px) scale(.98);box-shadow:0 0 0 1px rgba(97,140,251,.3),0 2px 10px rgba(12,68,211,.45)}
 .nav__burger{display:none;width:40px;height:40px;position:relative}
 .nav__burger span{position:absolute;left:10px;width:20px;height:1.5px;background:#fff;transition:transform .25s,opacity .25s}
 .nav__burger span:nth-child(1){top:14px}.nav__burger span:nth-child(2){top:19.5px}.nav__burger span:nth-child(3){top:25px}
@@ -418,19 +420,34 @@ main::after{right:var(--gutter)}
 
 /* Reduced motion: hero.js renders a single static frame */
 /* ---------- Hero opening sequence ----------
-   Plays once on load (CSS only, so the copy never depends on JS to appear).
-   Step 1 headline, then CTAs; step 2 planet, agent (hero.js), card, tabs.
-   hero.js holds the story until .stages has finished, then starts Discover. */
+   1. site.js types the headline's first line, then adds html.intro-go.
+   2. From intro-go: the rest of the headline fades up, then CTAs, planet,
+      agent (hero.js), card and tabs; hero.js starts Discover when they are in.
+   Everything here is paused until intro-go (an inline head script releases it
+   after 5s if the intro script never runs). Without JS nothing is hidden. */
 @keyframes intro-up{from{opacity:0;transform:translateY(var(--intro-y,14px))}to{opacity:1;transform:none}}
 @keyframes intro-fade{from{opacity:0}to{opacity:1}}
-.js .hero__title,.js .hero__ctas,.js .hero__panel .card,.js .hero__panel .stages{
-  animation:intro-up .8s cubic-bezier(.22,.61,.36,1) var(--intro-d,0s) backwards}
-.js .hero__title{--intro-d:.1s;--intro-y:18px}
-.js .hero__ctas{--intro-d:.4s;--intro-y:10px;animation-duration:.7s}
-.js .hero__stage .scene{animation:intro-fade 1.2s ease-out .55s backwards}
-.js .hero__panel .card{--intro-d:.9s;animation-duration:.7s}
-.js .hero__panel .stages{--intro-d:1.05s;--intro-y:10px;animation-duration:.6s}
-.js .panel__pixstrip,.js .panel__pixblock{animation:intro-fade .6s ease-out 1.1s backwards}
+@keyframes intro-failsafe{to{visibility:visible}}
+@keyframes caret-blink{50%{opacity:0}}
+.js .hero__ctas,.js .hero__panel .card,.js .hero__panel .stages,.hero__title .ty-w{
+  animation:intro-up .7s cubic-bezier(.22,.61,.36,1) var(--intro-d,0s) backwards paused}
+.js .hero__stage .scene{animation:intro-fade 1.2s ease-out .3s backwards paused}
+.js .panel__pixstrip,.js .panel__pixblock{animation:intro-fade .6s ease-out .85s backwards paused}
+.hero__title .ty-w{display:inline-block;--intro-y:10px}
+.js .hero__ctas{--intro-d:.2s;--intro-y:10px}
+.js .hero__panel .card{--intro-d:.65s}
+.js .hero__panel .stages{--intro-d:.8s;--intro-y:10px;animation-duration:.6s}
+.intro-go .hero__ctas,.intro-go .hero__panel .card,.intro-go .hero__panel .stages,.intro-go .hero__title .ty-w,
+.intro-go .hero__stage .scene,.intro-go .panel__pixstrip,.intro-go .panel__pixblock{animation-play-state:running}
+@media (prefers-reduced-motion:no-preference){
+  /* headline stays hidden until the typing starts (failsafe reveal at 5s) */
+  .js:not(.intro-skip) .hero__title:not(.is-typing){visibility:hidden;animation:intro-failsafe 0s 5s forwards}
+}
+.hero__title .ty-c{visibility:hidden}
+.hero__title .ty-c.on{visibility:visible}
+.hero__title .ty-c.cur{position:relative}
+.hero__title .ty-c.cur::after{content:"";position:absolute;left:100%;top:50%;width:3px;height:.8em;margin-left:3px;
+  transform:translateY(-50%);background:#fff;animation:caret-blink .9s steps(1) infinite}
 .intro-skip .hero *{animation:none!important}
 
 @media (prefers-reduced-motion:reduce){

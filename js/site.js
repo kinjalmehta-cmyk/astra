@@ -97,4 +97,91 @@
   }
   burger.addEventListener('click', () => toggleDrawer(!nav.classList.contains('nav--open')));
   window.matchMedia('(min-width: 1024px)').addEventListener('change', (e) => { if (e.matches) toggleDrawer(false); });
+
+  /* ---------- Hero headline: typewriter first line, then the rest fades up ----------
+   * The first *visual* line is measured after the fonts load (it differs per screen
+   * width). When it is typed, html.intro-go releases the rest of the opening sequence
+   * (see "Hero opening sequence" in styles.css; hero.js listens for 'astra:intro').
+   * Once everything is in, the original headline markup is restored untouched. */
+  (function heroIntro() {
+    const root = document.documentElement;
+    const title = document.querySelector('.hero__title');
+    const go = () => {
+      if (root.classList.contains('intro-go')) return;
+      window.__astraIntroAt = performance.now();
+      root.classList.add('intro-go');
+      window.dispatchEvent(new Event('astra:intro'));
+    };
+    const skip = !title || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      || new URLSearchParams(location.search).has('t');
+    if (skip) { root.classList.add('intro-skip'); go(); return; }
+
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const fontsReady = document.fonts ? Promise.race([document.fonts.ready, wait(900)]) : Promise.resolve();
+    fontsReady.then(() => {
+      const original = title.innerHTML;
+      const label = title.textContent;
+      const chars = [];
+      (function split(node) {
+        [...node.childNodes].forEach((n) => {
+          if (n.nodeType === 1) return split(n);
+          if (n.nodeType !== 3) return;
+          const frag = document.createDocumentFragment();
+          for (const ch of n.textContent) {
+            const c = document.createElement('span');
+            c.className = 'ty-c';
+            c.textContent = ch;
+            frag.appendChild(c);
+            chars.push(c);
+          }
+          n.replaceWith(frag);
+        });
+      })(title);
+      title.setAttribute('aria-label', label);
+      title.classList.add('is-typing');
+
+      // first visual line = characters on the first character's line box
+      const lh = parseFloat(getComputedStyle(title).lineHeight) || 60;
+      const top0 = chars[0].getBoundingClientRect().top;
+      let n1 = chars.findIndex((c) => c.getBoundingClientRect().top - top0 > lh / 2);
+      if (n1 < 0) n1 = chars.length;
+      const line1 = chars.slice(0, n1);
+      // the rest: wrap each word in an inline-block so it can rise as it fades in
+      let word = null;
+      chars.slice(n1).forEach((c) => {
+        c.classList.add('on');
+        if (c.textContent.trim() === '') { word = null; return; }
+        if (!word || word.parentNode !== c.parentNode) {
+          word = document.createElement('span');
+          word.className = 'ty-w';
+          c.before(word);
+        }
+        word.appendChild(c);
+      });
+
+      // type: ~40ms a character with a little human variance, a beat longer on spaces
+      let i = 0, prev = null;
+      const step = () => {
+        if (prev) prev.classList.remove('cur');
+        if (i >= line1.length) {
+          if (prev) prev.classList.add('cur');                 // caret rests at the end
+          setTimeout(() => {
+            if (prev) prev.classList.remove('cur');
+            go();
+            setTimeout(() => {                                  // everything is in: restore markup
+              title.innerHTML = original;
+              title.removeAttribute('aria-label');
+            }, 1000);
+          }, 280);
+          return;
+        }
+        const c = line1[i++];
+        c.classList.add('on', 'cur');
+        prev = c;
+        const jitter = ((i * 7919) % 13) / 13;                 // deterministic variance
+        setTimeout(step, c.textContent === ' ' ? 75 : 34 + jitter * 18);
+      };
+      setTimeout(step, 120);
+    });
+  })();
 })();

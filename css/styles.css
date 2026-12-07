@@ -122,11 +122,25 @@ main::after{right:var(--gutter)}
 .hero__pixel{font-family:var(--font-pixel);font-weight:400;color:var(--yellow);letter-spacing:-.48px}
 .hero__ctas{display:flex;align-items:center;gap:28px;flex-wrap:wrap}
 .btn-primary{display:inline-flex;align-items:center;gap:10px;height:56px;padding:4px 4px 4px 14px;background:var(--blue);
-  border:1px solid rgba(255,255,255,.1);font-size:18px;font-weight:600;line-height:1.31;white-space:nowrap;transition:background .2s}
-.btn-primary:hover{background:#1450ea}
+  border:1px solid rgba(255,255,255,.1);font-size:18px;font-weight:600;line-height:1.31;white-space:nowrap}
 .btn-primary__icon{display:flex;align-items:center;justify-content:center;width:48px;align-self:stretch;background:var(--blue-deep)}
-.btn-primary__icon img{width:13.8px;height:25.1px;transition:transform .25s}
-.btn-primary:hover .btn-primary__icon img{transform:translateY(-3px)}
+.btn-primary__icon img{width:13.8px;height:25.1px;transition:transform .45s cubic-bezier(.22,.61,.36,1)}
+/* Hover (Figma "Hover" variant): blue → navy fill, arrow turns to point right,
+   and a soft band of light sweeps across once */
+.btn-primary{position:relative;overflow:hidden;isolation:isolate}
+.btn-primary>span{position:relative;z-index:1}
+.btn-primary::before{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(90deg,var(--blue) 0%,#082b87 100%);
+  opacity:0;transition:opacity .35s ease}
+.btn-primary::after{content:"";position:absolute;top:0;bottom:0;left:0;width:45%;z-index:2;pointer-events:none;
+  background:linear-gradient(100deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.22) 50%,rgba(255,255,255,0) 100%);
+  transform:translateX(-120%) skewX(-18deg);opacity:0}
+@media (hover:hover){
+  .btn-primary:hover::before{opacity:1}
+  .btn-primary:hover::after{opacity:1;transform:translateX(320%) skewX(-18deg);transition:transform .8s cubic-bezier(.4,0,.2,1),opacity .1s}
+  .btn-primary:hover .btn-primary__icon img{transform:rotate(-90deg)}
+}
+.btn-primary:focus-visible::before{opacity:1}
+.btn-primary:focus-visible .btn-primary__icon img{transform:rotate(-90deg)}
 .link-underline{font-size:18px;font-weight:500;line-height:1.31;text-decoration:underline;text-underline-offset:3px;
   text-decoration-thickness:1px;transition:opacity .2s}
 .link-underline:hover{opacity:.75}
@@ -272,7 +286,7 @@ main::after{right:var(--gutter)}
 /* =====================================================================
    STATS STRIP  (frame 2147259423 at y=1097, 1640 x 180)
    ===================================================================== */
-.stats{position:relative;margin:-1px auto 0;width:var(--frame)}
+.stats{position:relative;z-index:5;margin:-1px auto 0;width:var(--frame)} /* overlaps the hero by 1px (Figma rule at y=1097): stay above its layers */
 .stats .frame-diamond{top:0}
 .stats .frame-diamond--l{left:0}.stats .frame-diamond--r{left:100%}
 .stats__grid{display:grid;grid-template-columns:repeat(4,1fr);border-top:1.5px solid var(--line);border-bottom:1.5px solid var(--line)}
@@ -422,4 +436,5 @@ main::after{right:var(--gutter)}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition-duration:.01ms!important}
   .js .hero *{animation:none!important}
+  .btn-primary::after{display:none}
 }

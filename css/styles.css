@@ -168,10 +168,12 @@ main::after{right:var(--gutter)}
   border:.5px solid rgba(255,255,255,.4);box-shadow:0 8px 24px rgba(0,0,0,.75),0 4px 4px rgba(0,0,0,.65);
   font-size:14px;font-weight:500;line-height:10px;letter-spacing:.42px;text-transform:uppercase;color:#fff;will-change:opacity,transform}
 .chip::after{content:"";position:absolute;inset:0;box-shadow:inset 0 2px 4px rgba(255,255,255,.2);pointer-events:none}
-.chip__tint{position:absolute;inset:0;-webkit-backdrop-filter:blur(61px);backdrop-filter:blur(61px)}
-.chip__tint--x{background:rgba(237,163,131,.2)}
-.chip__tint--v{background:rgba(159,237,131,.2)}
-.chip__tint--f{background:rgba(131,166,237,.2);opacity:0}
+/* Solid chip fills: each Figma 20% tint flattened onto the page background
+   (#0a0b16) so labels stay readable over the glyph pattern */
+.chip__tint{position:absolute;inset:0}
+.chip__tint--x{background:#37292c}
+.chip__tint--v{background:#28382c}
+.chip__tint--f{background:#222a41;opacity:0}
 .chip--ok{height:32px}
 .chip img,.chip span{position:relative}
 .chip img{width:16px;height:16px}
@@ -401,6 +403,23 @@ main::after{right:var(--gutter)}
 }
 
 /* Reduced motion: hero.js renders a single static frame */
+/* ---------- Hero opening sequence ----------
+   Plays once on load (CSS only, so the copy never depends on JS to appear).
+   Step 1 headline, then CTAs; step 2 planet, agent (hero.js), card, tabs.
+   hero.js holds the story until .stages has finished, then starts Discover. */
+@keyframes intro-up{from{opacity:0;transform:translateY(var(--intro-y,14px))}to{opacity:1;transform:none}}
+@keyframes intro-fade{from{opacity:0}to{opacity:1}}
+.js .hero__title,.js .hero__ctas,.js .hero__panel .card,.js .hero__panel .stages{
+  animation:intro-up .8s cubic-bezier(.22,.61,.36,1) var(--intro-d,0s) backwards}
+.js .hero__title{--intro-d:.1s;--intro-y:18px}
+.js .hero__ctas{--intro-d:.4s;--intro-y:10px;animation-duration:.7s}
+.js .hero__stage .scene{animation:intro-fade 1.2s ease-out .55s backwards}
+.js .hero__panel .card{--intro-d:.9s;animation-duration:.7s}
+.js .hero__panel .stages{--intro-d:1.05s;--intro-y:10px;animation-duration:.6s}
+.js .panel__pixstrip,.js .panel__pixblock{animation:intro-fade .6s ease-out 1.1s backwards}
+.intro-skip .hero *{animation:none!important}
+
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition-duration:.01ms!important}
+  .js .hero *{animation:none!important}
 }

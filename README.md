@@ -35,6 +35,8 @@ Layers, bottom to top:
 | DOM | endpoint chips (blocked / validated / fixed states) |
 | `#cv-top` | pulse heads, rings, bursts, validation glows, fix pixel reconstruction |
 
+**Opening sequence** (first load only, about 1.65s): the headline (with the yellow "#1 pentest") fades up, then the CTAs, then the planet fades in, then the agent, the card, and the stage tabs. The copy and panel animate in CSS (`Hero opening sequence` in `styles.css`), so they never depend on JS to appear. `hero.js` reveals the agent and holds the story until the intro ends, then starts Discover at timeline 1.0s: the agent's activation rings play and the scan follows 0.5s later. Reduced motion and `?t=` skip the intro.
+
 The card metrics and the stage tabs are DOM elements and stay in sync with the same `t`. Clicking a tab, or using the arrow keys in the tablist, seeks to the start of that stage.
 
 The animation pauses when the hero is off-screen or the tab is hidden. With `prefers-reduced-motion: reduce` it shows a static end-of-stage frame, and the tabs switch between those frames.

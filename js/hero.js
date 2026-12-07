@@ -182,7 +182,7 @@
     v.className = 'chip chip--ok';
     v.innerHTML = `<i class="chip__tint chip__tint--v"></i><i class="chip__tint chip__tint--f"></i><img src="assets/icons/chip-check.svg" alt=""><span>${c.text}</span>`;
     [x, v].forEach((el) => { el.style.left = c.pos[0] + 'px'; el.style.top = (c.pos[1] - OY) + 'px'; chipLayer.appendChild(el); });
-    c.elX = x; c.elV = v; c.tintF = v.querySelector('.chip__tint--f'); c.tintV = v.querySelector('.chip__tint--v');
+    c.elX = x; c.elV = v; c.tintF = v.querySelector('.chip__tint--f');
   });
 
   /* ---------------- Card + tabs ---------------- */
@@ -327,8 +327,8 @@
     drawBeam(g, t, sc);
 
     // Target squares (two overlay fills + 1px border)
-    for (const k in SQUARES) {
-      const s = SQUARES[k], st = squareState(s, t);
+    for (const id in SQUARES) {
+      const s = SQUARES[id], st = squareState(s, t);
       if (!st) continue;
       const cx = s.pos[0] + 8, cy = s.pos[1] + 8, h = 8 * st.scale;
       g.save();
@@ -661,10 +661,12 @@
   }
   function renderDom(t) {
     // agent
-    const ai = easeOut(prog(t, 0.25, 1.25)) * (1 - prog(t, ST.reset + 1.0, ST.reset + 1.8));
+    // entrance: driven by the page-load intro on the first pass, by the story afterwards
+    const enter = agentIntro !== null ? agentIntro : easeOut(prog(t, 0.25, 1.25));
+    const ai = enter * (1 - prog(t, ST.reset + 1.0, ST.reset + 1.8));
     const breathe = 1 + 0.012 * Math.sin(t * 2.4);
     S(agent, 'opacity', ai.toFixed(3));
-    S(agent, 'transform', `scale(${(lerp(0.86, 1, easeOut(prog(t, 0.25, 1.25))) * breathe).toFixed(4)})`);
+    S(agent, 'transform', `scale(${(lerp(0.86, 1, enter) * breathe).toFixed(4)})`);
     S(agentLabel, 'opacity', ai.toFixed(3));
     S(agentDot, 'opacity', ai.toFixed(3));
     const orange = env(t, ST.exploit, ST.validate, 0.4, 0.5);
@@ -685,7 +687,6 @@
         av = ax * sw; ax *= 1 - sw;
         const fx = s.fixDone ? prog(t, s.fixDone - 0.15, s.fixDone + 0.2) : 0;
         S(c.tintF, 'opacity', fx.toFixed(3));
-        S(c.tintV, 'opacity', (1 - fx).toFixed(3));
       } else ax *= 1 - prog(t, CLEAR0, CLEAR1);
       const dy = (1 - vin) * 5;
       S(c.elX, 'opacity', ax.toFixed(3));
@@ -785,6 +786,32 @@
   const STAGE_END = [6.6, 13.6, 19.8, 27.3];
   let tl = 0, real = 0, last = null, running = false, visible = true, raf = 0, staticT = STAGE_END[0];
 
+  // Opening sequence (see "Hero opening sequence" in styles.css). The copy, card and
+  // tabs animate in CSS; here the agent is revealed in step 2 and the story is held
+  // until the intro ends. The story then resumes where the agent entrance would end,
+  // so Discover's scan starts right away instead of the stages being delayed.
+  const AGENT_IN = [0.85, 1.45];                       // s after the intro starts
+  const STORY_FROM = 1.0;                              // timeline s: agent in, just before its activation rings
+  let agentIntro = null, introStart = 0, introEnd = 0;
+  const introOn = frozen === null && !reduced.matches;
+  if (!introOn) document.documentElement.classList.add('intro-skip');
+  else {
+    agentIntro = 0;
+    tl = STORY_FROM;
+    introStart = performance.now();
+    introEnd = introStart + 1650;
+    const lastEl = hero.querySelector('.stages');
+    const anim = document.getAnimations && lastEl.getAnimations()[0];
+    if (anim) {
+      // align with the real CSS start (the animation may begin after this script runs)
+      anim.ready.then(() => {
+        const st = anim.startTime;
+        if (typeof st === 'number') { introStart = st; introEnd = st + 1650; }
+      }, () => {});
+    }
+  }
+  function endIntro() { agentIntro = null; introEnd = 0; }
+
   function draw() {
     if (frozen !== null) render(frozen, frozen / SPEED);
     else if (reduced.matches) render(staticT, 0);
@@ -796,7 +823,14 @@
     if (last !== null) {
       const dt = Math.min((now - last) / 1000, 0.1);
       real += dt;
-      tl = (tl + dt * SPEED) % T;
+      if (introEnd && now < introEnd) {
+        agentIntro = easeOut(prog((now - introStart) / 1000, AGENT_IN[0], AGENT_IN[1]));
+      } else {
+        if (introEnd) { agentIntro = 1; introEnd = 0; }   // intro done: keep the agent, start Discover
+        const prev = tl;
+        tl = (tl + dt * SPEED) % T;
+        if (tl < prev) agentIntro = null;             // looped: the story owns the agent again
+      }
     }
     last = now;
     render(tl, real);
@@ -817,6 +851,7 @@
   // Stage tabs: jump the story to that stage
   tabs.forEach((b, i) => b.addEventListener('click', () => {
     if (reduced.matches || frozen !== null) { staticT = STAGE_END[i]; draw(); return; }
+    endIntro();
     tl = i === 0 ? 0 : STAGE_START[i];
     render(tl, real);
   }));
